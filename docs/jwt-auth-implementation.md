@@ -1,4 +1,8 @@
-# JWT Authentication Implementation — ShareCart
+# JWT Authentication — ShareCart Login Reference
+
+> Registration now starts with email verification and creates the password
+> afterward. See [current-registration-and-verification-flow.md](current-registration-and-verification-flow.md).
+> The JWT and login/session sections below remain current.
 
 ## Overview
 

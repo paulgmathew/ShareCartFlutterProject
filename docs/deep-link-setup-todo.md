@@ -19,7 +19,7 @@ App Links let Android open the app directly (without a browser disambiguation di
         "relation": ["delegate_permission/common.handle_all_urls"],
         "target": {
           "namespace": "android_app",
-          "package_name": "com.example.share_cart",
+          "package_name": "com.sharecart.share_cart",
           "sha256_cert_fingerprints": [
             "<YOUR_RELEASE_SHA256_FINGERPRINT>"
           ]
@@ -27,7 +27,6 @@ App Links let Android open the app directly (without a browser disambiguation di
       }
     ]
     ```
-  - Replace `com.example.share_cart` with the actual app package name from `android/app/build.gradle.kts` (`applicationId`).
   - Replace the fingerprint with the SHA-256 of your **release** signing certificate.
     - Get it with: `keytool -list -v -keystore <your-keystore>.jks`
 
@@ -60,7 +59,7 @@ Universal Links let iOS open the app directly when a user taps `https://sharecar
         "apps": [],
         "details": [
           {
-            "appIDs": ["<TEAM_ID>.com.example.share_cart"],
+            "appIDs": ["<TEAM_ID>.com.sharecart.shareCart"],
             "components": [
               {
                 "/": "/invite/*",
@@ -73,7 +72,6 @@ Universal Links let iOS open the app directly when a user taps `https://sharecar
     }
     ```
   - Replace `<TEAM_ID>` with your Apple Developer Team ID (found in developer.apple.com → Membership).
-  - Replace `com.example.share_cart` with the actual Bundle ID from `ios/Runner.xcodeproj`.
 
 - [ ] **Verify the file is reachable**
   - URL must return HTTP 200 with `Content-Type: application/json`

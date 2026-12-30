@@ -1,4 +1,7 @@
-# Copilot Prompt For Flutter Email Verification Migration
+# Legacy Flutter Email Verification Migration Prompt
+
+> Historical prompt. The current implemented flow is documented in
+> [current-registration-and-verification-flow.md](current-registration-and-verification-flow.md).
 
 Use this prompt inside the Flutter project workspace.
 

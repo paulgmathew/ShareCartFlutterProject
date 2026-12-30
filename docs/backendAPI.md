@@ -23,8 +23,12 @@ Base URL:
 Public endpoints:
 
 1. POST /api/v1/auth/register
-2. POST /api/v1/auth/login
-3. GET /api/v1/invites/{token}
+2. POST /api/v1/auth/register/complete
+3. GET /api/v1/auth/verify-email?token={token}
+4. POST /api/v1/auth/verify-email
+5. POST /api/v1/auth/resend-verification
+6. POST /api/v1/auth/login
+7. GET /api/v1/invites/{token}
 
 Protected endpoints:
 
@@ -100,7 +104,6 @@ Request body:
 ```json
 {
   "email": "paul@example.com",
-  "password": "password123",
   "name": "Paul"
 }
 ```
@@ -108,8 +111,7 @@ Request body:
 Validation:
 
 1. email: required, valid email
-2. password: required, minimum 8 chars
-3. name: optional
+2. name: optional
 
 Success:
 
@@ -118,13 +120,17 @@ Success:
 
 ```json
 {
-  "token": "eyJ...",
-  "tokenType": "Bearer",
-  "userId": "11111111-1111-1111-1111-111111111111",
+  "message": "Check your email to verify your account.",
   "email": "paul@example.com",
-  "name": "Paul"
+  "emailVerified": false,
+  "completionToken": null
 }
 ```
+
+After verifying by link or 6-digit code, call
+`POST /api/v1/auth/register/complete` with the `completionToken` and password.
+That endpoint creates the user and returns the JWT response shown in the Login
+section.
 
 Common errors:
 
