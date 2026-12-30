@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/item_model.dart';
 import '../../../models/price_comparison_model.dart';
+import '../../../theme/sharecart_theme.dart';
 
 class ItemTile extends StatelessWidget {
   final ItemModel item;
@@ -37,9 +38,11 @@ class ItemTile extends StatelessWidget {
       confirmDismiss: (_) => _confirmDelete(context),
       onDismissed: (_) => onDelete(),
       child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         leading: Checkbox(
           value: item.isCompleted,
           onChanged: (_) => onToggle(),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
         ),
         title: Text(
           item.name,
@@ -52,28 +55,39 @@ class ItemTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (quantity != null && quantity.isNotEmpty) Text('Qty: $quantity'),
+            if (quantity != null && quantity.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3, bottom: 3),
+                child: Text(
+                  'Qty: $quantity',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             if (cheapestStore != null &&
                 cheapestStore.isNotEmpty &&
                 lowestPrice != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: ShareCartColors.mint,
+                  borderRadius: BorderRadius.circular(20),
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.savings_outlined,
-                      size: 14,
-                      color: Theme.of(context).colorScheme.primary,
+                      size: 13,
+                      color: ShareCartColors.primary,
                     ),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        'Best: $cheapestStore - \$${lowestPrice.toStringAsFixed(2)}',
+                        'Cheapest at $cheapestStore · \$${lowestPrice.toStringAsFixed(2)}',
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.w600,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: ShareCartColors.primaryDark,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -83,7 +97,8 @@ class ItemTile extends StatelessWidget {
           ],
         ),
         trailing: IconButton(
-          icon: const Icon(Icons.edit_outlined, size: 20),
+          tooltip: 'Edit item',
+          icon: const Icon(Icons.more_horiz, size: 22),
           onPressed: onEdit,
         ),
       ),

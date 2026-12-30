@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/auth/auth_gate.dart';
+import 'theme/sharecart_theme.dart';
 
 class ShareCartApp extends StatelessWidget {
   final GlobalKey<NavigatorState> appNavigatorKey;
@@ -13,16 +14,8 @@ class ShareCartApp extends StatelessWidget {
       navigatorKey: appNavigatorKey,
       title: 'Share Cart',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.green,
-        useMaterial3: true,
-        brightness: Brightness.light,
-      ),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.green,
-        useMaterial3: true,
-        brightness: Brightness.dark,
-      ),
+      theme: ShareCartTheme.light,
+      darkTheme: ShareCartTheme.dark,
       themeMode: ThemeMode.system,
       home: const AuthGate(),
     );

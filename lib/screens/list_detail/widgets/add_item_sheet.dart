@@ -7,6 +7,7 @@ import '../../../models/price_comparison_model.dart';
 import '../../../providers/list_detail_provider.dart';
 import '../../../services/api_client.dart';
 import '../../../services/price_api_service.dart';
+import '../../../theme/sharecart_theme.dart';
 import '../../../widgets/canonical_item_picker.dart';
 
 class AddItemSheet extends StatefulWidget {
@@ -61,10 +62,10 @@ class _AddItemSheetState extends State<AddItemSheet> {
     }
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(10),
+        color: ShareCartColors.mint,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
@@ -166,97 +167,119 @@ class _AddItemSheetState extends State<AddItemSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              _isEditing ? 'Edit Item' : 'Add Item',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 24,
+          right: 24,
+          top: 10,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 5,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
-            CanonicalItemPicker(
-              controller: _nameController,
-              initialSearchText: widget.editItem?.name,
-              labelText: 'Item Name',
-              hintText: 'e.g. Milk',
-              onSelected: (item) {
-                setState(() => _selectedCanonicalItem = item);
-                if (item != null) {
-                  _loadBestPrice(item);
-                } else {
-                  setState(() {
-                    _hintItemName = null;
-                    _bestPriceHint = null;
-                    _loadingBestPrice = false;
-                  });
-                }
-              },
-            ),
-            if (_selectedCanonicalItem != null) ...[
-              const SizedBox(height: 8),
               Text(
-                'Selected catalog item: ${_selectedCanonicalItem!.name}',
-                style: Theme.of(context).textTheme.bodySmall,
+                _isEditing ? 'Edit Item' : 'Add Item',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 16),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              CanonicalItemPicker(
+                controller: _nameController,
+                initialSearchText: widget.editItem?.name,
+                labelText: 'Item Name',
+                hintText: 'e.g. Milk',
+                onSelected: (item) {
+                  setState(() => _selectedCanonicalItem = item);
+                  if (item != null) {
+                    _loadBestPrice(item);
+                  } else {
+                    setState(() {
+                      _hintItemName = null;
+                      _bestPriceHint = null;
+                      _loadingBestPrice = false;
+                    });
+                  }
+                },
+              ),
+              if (_selectedCanonicalItem != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Selected catalog item: ${_selectedCanonicalItem!.name}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              if (_loadingBestPrice) ...[
+                const SizedBox(height: 8),
+                const LinearProgressIndicator(),
+              ],
+              if (!_loadingBestPrice && _bestPriceHint != null) ...[
+                const SizedBox(height: 8),
+                _buildBestPriceHint(),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _quantityController,
+                      decoration: const InputDecoration(
+                        labelText: 'Quantity',
+                        hintText: 'e.g. 2',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _categoryController,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                        hintText: 'e.g. Dairy',
+                      ),
+                      textCapitalization: TextCapitalization.sentences,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: _isSubmitting ? null : _submit,
+                child:
+                    _isSubmitting
+                        ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                        : Text(_isEditing ? 'Update Item' : 'Add Item'),
               ),
             ],
-            if (_loadingBestPrice) ...[
-              const SizedBox(height: 8),
-              const LinearProgressIndicator(),
-            ],
-            if (!_loadingBestPrice && _bestPriceHint != null) ...[
-              const SizedBox(height: 8),
-              _buildBestPriceHint(),
-            ],
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _quantityController,
-              decoration: const InputDecoration(
-                labelText: 'Quantity (optional)',
-                hintText: 'e.g. 2',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _categoryController,
-              decoration: const InputDecoration(
-                labelText: 'Category (optional)',
-                hintText: 'e.g. Dairy',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.sentences,
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _isSubmitting ? null : _submit,
-              child:
-                  _isSubmitting
-                      ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                      : Text(_isEditing ? 'Update' : 'Add'),
-            ),
-          ],
+          ),
         ),
       ),
     );
