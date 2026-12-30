@@ -21,6 +21,9 @@ class ItemPriceModel {
   final String? storeId;
   final String? storeName;
   final double price;
+  final double? unitPrice;
+  final double? unitSize;
+  final double? quantity;
   final String? unit;
   final DateTime capturedAt;
   final String source;
@@ -34,6 +37,9 @@ class ItemPriceModel {
     this.storeId,
     this.storeName,
     required this.price,
+    this.unitPrice,
+    this.unitSize,
+    this.quantity,
     this.unit,
     required this.capturedAt,
     required this.source,
@@ -49,6 +55,14 @@ class ItemPriceModel {
       storeId: json['storeId']?.toString(),
       storeName: json['storeName']?.toString(),
       price: _readDoubleValue(json['price']),
+      unitPrice:
+          json['unitPrice'] == null
+              ? null
+              : _readDoubleValue(json['unitPrice']),
+      unitSize:
+          json['unitSize'] == null ? null : _readDoubleValue(json['unitSize']),
+      quantity:
+          json['quantity'] == null ? null : _readDoubleValue(json['quantity']),
       unit: json['unit']?.toString(),
       capturedAt: _readDateTimeValue(json['capturedAt']),
       source: (json['source'] ?? '').toString(),

@@ -6,6 +6,7 @@ import '../../models/item_price_model.dart';
 import '../../providers/best_price_summary_provider.dart';
 import '../../providers/price_history_provider.dart';
 import '../../services/price_api_service.dart';
+import '../../theme/sharecart_theme.dart';
 import '../best_store/best_store_screen.dart';
 import '../settings/settings_screen.dart';
 
@@ -266,6 +267,61 @@ class _BestPricesTabState extends State<_BestPricesTab> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (!provider.loading && provider.items.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [ShareCartColors.primary, ShareCartColors.teal],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.insights,
+                          color: Colors.white,
+                          size: 30,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Your best prices',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              '${provider.items.length} item insights ready',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            const Text(
+                              'Compare stores before your next shop.',
+                              style: TextStyle(color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (provider.loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
@@ -282,12 +338,46 @@ class _BestPricesTabState extends State<_BestPricesTab> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Card(
                       child: ListTile(
+                        contentPadding: const EdgeInsets.all(14),
+                        leading: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: ShareCartColors.mint,
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: const Icon(
+                            Icons.local_offer_outlined,
+                            color: ShareCartColors.primary,
+                          ),
+                        ),
                         title: Text(item.itemName),
-                        subtitle: Text(item.storeName ?? 'Unknown store'),
+                        subtitle: Text(
+                          [
+                            item.storeName ?? 'Unknown store',
+                            if (_formatUnitDetails(
+                                  unitPrice: item.unitPrice,
+                                  unitSize: item.unitSize,
+                                  quantity: item.quantity,
+                                  unit: item.unit,
+                                ) !=
+                                null)
+                              _formatUnitDetails(
+                                unitPrice: item.unitPrice,
+                                unitSize: item.unitSize,
+                                quantity: item.quantity,
+                                unit: item.unit,
+                              )!,
+                          ].join(' • '),
+                        ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(_formatCurrency(item.lowestPrice)),
+                            Text(
+                              _formatCurrency(item.lowestPrice),
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(color: ShareCartColors.primary),
+                            ),
                             const SizedBox(width: 8),
                             IconButton(
                               tooltip: 'Best store details',
@@ -338,6 +428,53 @@ String _formatCurrency(double value) {
   return '\$${value.toStringAsFixed(2)}';
 }
 
+String? _formatUnitDetails({
+  double? unitPrice,
+  double? unitSize,
+  double? quantity,
+  String? unit,
+}) {
+  final parts = <String>[];
+  if (unitPrice != null) {
+    final unitLabel = unit?.trim();
+    if (unitSize != null) {
+      parts.add(
+        '${_formatCurrency(unitPrice)} / ${_formatNumber(unitSize)} ${unitLabel ?? 'unit'}',
+      );
+    } else if (unitLabel != null && unitLabel.isNotEmpty) {
+      parts.add('${_formatCurrency(unitPrice)} / $unitLabel');
+    } else {
+      parts.add(_formatCurrency(unitPrice));
+    }
+  }
+  if (quantity != null && quantity > 0) {
+    final unitLabel = unit?.trim();
+    parts.add(
+      '${_formatNumber(quantity)}${unitLabel == null || unitLabel.isEmpty ? '' : ' $unitLabel'}',
+    );
+  }
+  return parts.isEmpty ? null : parts.join(' • ');
+}
+
+String _historyQuantityLabel(ItemPriceModel item) {
+  final details = _formatUnitDetails(
+    unitPrice: item.unitPrice,
+    unitSize: item.unitSize,
+    quantity: item.quantity,
+    unit: item.unit,
+  );
+  return details == null ? '' : ' • $details';
+}
+
+String _formatNumber(num value) {
+  return value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value
+          .toStringAsFixed(3)
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceFirst(RegExp(r'\.$'), '');
+}
+
 class _PriceHistoryTile extends StatelessWidget {
   final ItemPriceModel item;
   final Future<bool> Function() onConfirmDelete;
@@ -367,7 +504,7 @@ class _PriceHistoryTile extends StatelessWidget {
           title: Text(item.itemName),
           subtitle: Text(
             '${item.storeName ?? 'Unknown store'}'
-            ' • ${item.unit ?? 'unit n/a'}'
+            '${_historyQuantityLabel(item)}'
             ' • ${_formatCapturedAt(item.capturedAt)}',
           ),
           trailing: Text(

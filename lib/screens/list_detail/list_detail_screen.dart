@@ -8,6 +8,8 @@ import '../../repositories/shopping_list_repository.dart';
 import '../../services/api_client.dart';
 import '../../services/invite_api_service.dart';
 import '../../services/realtime_sync_service.dart';
+import '../../services/price_api_service.dart';
+import '../../theme/sharecart_theme.dart';
 import 'widgets/add_item_sheet.dart';
 import 'widgets/invite_member_sheet.dart';
 import 'widgets/item_tile.dart';
@@ -25,6 +27,7 @@ class ListDetailScreen extends StatelessWidget {
           (ctx) => ListDetailProvider(
             ctx.read<ShoppingListRepository>(),
             ctx.read<RealtimeSyncService>(),
+            ctx.read<PriceApiService>(),
           )..loadList(listId),
       child: _ListDetailBody(listId: listId),
     );
@@ -148,43 +151,152 @@ class _ListDetailBody extends StatelessWidget {
       categorized.putIfAbsent(category, () => []).add(i);
     }
     final sortedCategories = categorized.keys.toList()..sort();
+    final completed =
+        list.items.where((item) => item.isCompleted).length.toDouble();
+    final progress =
+        list.items.isEmpty ? 0.0 : completed / list.items.length.toDouble();
 
     return RefreshIndicator(
       onRefresh: () => provider.loadList(listId),
       child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: 80),
-        itemCount: sortedCategories.length,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        itemCount: sortedCategories.length + 1,
         itemBuilder: (context, sectionIndex) {
-          final category = sortedCategories[sectionIndex];
+          if (sectionIndex == 0) {
+            return _buildListProgress(
+              context,
+              completed: completed.toInt(),
+              total: list.items.length,
+              progress: progress,
+            );
+          }
+          final category = sortedCategories[sectionIndex - 1];
           final itemIndices = categorized[category]!;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Text(
-                  category,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: ShareCartColors.mint,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.category_outlined,
+                        size: 16,
+                        color: ShareCartColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      category,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${itemIndices.length} items',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ),
               ),
-              ...itemIndices.map((i) {
-                final item = list.items[i];
-                return ItemTile(
-                  item: item,
-                  onToggle: () => provider.toggleItemCompleted(item),
-                  onDelete: () => provider.deleteItem(item.id),
-                  onEdit: () => _showEditItemSheet(context, item),
-                );
-              }),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: List.generate(itemIndices.length, (i) {
+                    final item = list.items[itemIndices[i]];
+                    return Column(
+                      children: [
+                        ItemTile(
+                          item: item,
+                          bestPriceHint: provider.bestPriceHintForItem(item),
+                          onToggle: () => provider.toggleItemCompleted(item),
+                          onDelete: () => provider.deleteItem(item.id),
+                          onEdit: () => _showEditItemSheet(context, item),
+                        ),
+                        if (i < itemIndices.length - 1)
+                          const Divider(height: 1, indent: 64),
+                      ],
+                    );
+                  }),
+                ),
+              ),
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildListProgress(
+    BuildContext context, {
+    required int completed,
+    required int total,
+    required double progress,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 52,
+            height: 52,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 7,
+                  backgroundColor: ShareCartColors.mint,
+                  color: ShareCartColors.primary,
+                ),
+                Center(
+                  child: Text(
+                    '$completed/$total',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$completed of $total items completed',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  completed == total
+                      ? 'Shopping list complete!'
+                      : '${total - completed} items left to pick up',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

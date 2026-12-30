@@ -5,18 +5,24 @@ import 'package:flutter/foundation.dart';
 import '../models/models.dart';
 import '../repositories/shopping_list_repository.dart';
 import '../services/api_client.dart';
+import '../services/price_api_service.dart';
 import '../services/realtime_sync_service.dart';
 
 class ListDetailProvider extends ChangeNotifier {
   final ShoppingListRepository _repository;
   final RealtimeSyncService _realtimeSyncService;
+  final PriceApiService _priceApiService;
 
   StreamSubscription<ListRealtimeEventModel>? _eventSubscription;
   StreamSubscription<String>? _resyncSubscription;
   bool _isDisposed = false;
   String? _activeListId;
 
-  ListDetailProvider(this._repository, this._realtimeSyncService);
+  ListDetailProvider(
+    this._repository,
+    this._realtimeSyncService,
+    this._priceApiService,
+  );
 
   ShoppingListModel? _shoppingList;
   ShoppingListModel? get shoppingList => _shoppingList;
@@ -27,6 +33,10 @@ class ListDetailProvider extends ChangeNotifier {
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
+  final Map<String, PriceComparisonModel> _bestPriceHints = {};
+  PriceComparisonModel? bestPriceHintForItem(ItemModel item) =>
+      _bestPriceHints[item.name.trim().toLowerCase()];
+
   Future<void> loadList(String listId) async {
     _activeListId = listId;
     _isLoading = true;
@@ -35,6 +45,7 @@ class ListDetailProvider extends ChangeNotifier {
 
     try {
       _shoppingList = await _repository.getListById(listId);
+      await _loadBestPriceHints(_shoppingList!.items);
       await _startRealtimeForList(listId);
     } on ApiException catch (e) {
       _errorMessage = e.error.message;
@@ -42,6 +53,33 @@ class ListDetailProvider extends ChangeNotifier {
 
     _isLoading = false;
     _safeNotifyListeners();
+  }
+
+  Future<void> _loadBestPriceHints(List<ItemModel> items) async {
+    final namesByKey = <String, String>{};
+    for (final item in items) {
+      final name = item.name.trim();
+      if (name.isNotEmpty) {
+        namesByKey.putIfAbsent(name.toLowerCase(), () => name);
+      }
+    }
+
+    final newHints = <String, PriceComparisonModel>{};
+    await Future.wait(
+      namesByKey.entries.map((entry) async {
+        try {
+          newHints[entry.key] = await _priceApiService.comparePrices(
+            entry.value,
+          );
+        } catch (_) {
+          // Missing price history should not block the grocery list.
+        }
+      }),
+    );
+
+    _bestPriceHints
+      ..clear()
+      ..addAll(newHints);
   }
 
   Future<void> addItem({

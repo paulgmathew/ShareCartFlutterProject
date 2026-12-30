@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
@@ -87,11 +88,34 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
       return;
     }
 
+    try {
+      await provider.loadNearbyStores(
+        latitude: initial.latitude,
+        longitude: initial.longitude,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Nearby store markers could not be loaded. You can still tap the map to select a location.',
+          ),
+        ),
+      );
+    }
+
+    if (!mounted) return;
     final picked = await showModalBottomSheet<StoreLocationPickerResult>(
       context: context,
       isScrollControlled: true,
       enableDrag: false,
-      builder: (_) => StoreLocationPickerSheet(initialLocation: initial),
+      builder:
+          (_) => StoreLocationPickerSheet(
+            initialLocation: initial,
+            nearbyStores: provider.nearbyStores,
+            extractedAddress: provider.storeAddress,
+            extractedStoreName: provider.storeName,
+          ),
     );
 
     if (!mounted || picked == null) {
@@ -109,7 +133,9 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
       _storeAddressController.text = picked.address ?? '';
       _latitudeController.text = _formatCoordinate(picked.latitude);
       _longitudeController.text = _formatCoordinate(picked.longitude);
-      if (_storeController.text.trim().isEmpty &&
+      if (picked.storeName != null && picked.storeName!.trim().isNotEmpty) {
+        _storeController.text = picked.storeName!.trim();
+      } else if (_storeController.text.trim().isEmpty &&
           picked.address != null &&
           picked.address!.trim().isNotEmpty) {
         _storeController.text = picked.address!;
@@ -118,6 +144,16 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
   }
 
   Future<LatLng?> _resolveInitialLocation(PriceProvider provider) async {
+    final extractedAddress = provider.storeAddress?.trim();
+    if (extractedAddress != null && extractedAddress.isNotEmpty) {
+      try {
+        final locations = await locationFromAddress(extractedAddress);
+        if (locations.isNotEmpty) {
+          return LatLng(locations.first.latitude, locations.first.longitude);
+        }
+      } catch (_) {}
+    }
+
     final latitude = provider.latitude;
     final longitude = provider.longitude;
     if (latitude != null && longitude != null) {
@@ -356,7 +392,7 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
                                               decimal: true,
                                             ),
                                         decoration: const InputDecoration(
-                                          labelText: 'Price',
+                                          labelText: 'Total Paid',
                                           border: OutlineInputBorder(),
                                         ),
                                       ),
@@ -370,7 +406,7 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
                                               decimal: true,
                                             ),
                                         decoration: const InputDecoration(
-                                          labelText: 'Quantity',
+                                          labelText: 'Qty / Weight',
                                           border: OutlineInputBorder(),
                                         ),
                                       ),
@@ -384,6 +420,39 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
                                     labelText: 'Unit',
                                     border: OutlineInputBorder(),
                                   ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: item.unitPriceController,
+                                        keyboardType:
+                                            const TextInputType.numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Unit Price',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: item.unitSizeController,
+                                        keyboardType:
+                                            const TextInputType.numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Unit Size',
+                                          hintText: 'e.g. 0.5',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 if (item.helperText.isNotEmpty) ...[
                                   const SizedBox(height: 8),
@@ -486,7 +555,9 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                         onPressed:
-                            provider.loading ? null : _openStoreLocationPicker,
+                            provider.loading || provider.nearbyStoresLoading
+                                ? null
+                                : _openStoreLocationPicker,
                         icon: const Icon(Icons.map_outlined),
                         label: const Text('Select Store on Map'),
                       ),
@@ -566,12 +637,16 @@ class _EditableExtractedItem {
   final TextEditingController priceController;
   final TextEditingController quantityController;
   final TextEditingController unitController;
+  final TextEditingController unitPriceController;
+  final TextEditingController unitSizeController;
   final String helperText;
   final double? confidence;
+  final double? _initialUnitPrice;
+  final num? _initialUnitSize;
   final bool manuallyAdded;
   final String _initialItemName;
   final double? _initialPrice;
-  final int _initialQuantity;
+  final num _initialQuantity;
   final String _initialUnit;
 
   _EditableExtractedItem({
@@ -579,17 +654,23 @@ class _EditableExtractedItem {
     required this.priceController,
     required this.quantityController,
     required this.unitController,
+    required this.unitPriceController,
+    required this.unitSizeController,
     required this.helperText,
     required this.confidence,
+    required double? initialUnitPrice,
+    required num? initialUnitSize,
     required this.manuallyAdded,
     required String initialItemName,
     required double? initialPrice,
-    required int initialQuantity,
+    required num initialQuantity,
     required String initialUnit,
   }) : _initialItemName = initialItemName,
        _initialPrice = initialPrice,
        _initialQuantity = initialQuantity,
-       _initialUnit = initialUnit;
+       _initialUnit = initialUnit,
+       _initialUnitPrice = initialUnitPrice,
+       _initialUnitSize = initialUnitSize;
 
   factory _EditableExtractedItem.fromExtraction(
     ReceiptExtractionItemModel item,
@@ -600,6 +681,9 @@ class _EditableExtractedItem {
             ? 'each'
             : item.unit!.trim();
     final helperBits = <String>[];
+    if (item.unitPrice != null) {
+      helperBits.add('Unit price: ${item.unitPrice!.toStringAsFixed(2)}');
+    }
     if (item.confidence != null) {
       helperBits.add('Confidence: ${item.confidence!.toStringAsFixed(2)}');
     }
@@ -613,8 +697,16 @@ class _EditableExtractedItem {
         text: _formatQuantity(quantity),
       ),
       unitController: TextEditingController(text: unit),
+      unitPriceController: TextEditingController(
+        text: item.unitPrice == null ? '' : item.unitPrice!.toStringAsFixed(2),
+      ),
+      unitSizeController: TextEditingController(
+        text: item.unitSize == null ? '' : item.unitSize.toString(),
+      ),
       helperText: helperBits.join(' · '),
       confidence: item.confidence,
+      initialUnitPrice: item.unitPrice,
+      initialUnitSize: item.unitSize,
       manuallyAdded: false,
       initialItemName: item.name,
       initialPrice: item.price,
@@ -629,8 +721,12 @@ class _EditableExtractedItem {
       priceController: TextEditingController(),
       quantityController: TextEditingController(text: '1'),
       unitController: TextEditingController(text: 'each'),
+      unitPriceController: TextEditingController(),
+      unitSizeController: TextEditingController(),
       helperText: '',
       confidence: null,
+      initialUnitPrice: null,
+      initialUnitSize: null,
       manuallyAdded: true,
       initialItemName: '',
       initialPrice: null,
@@ -660,10 +756,6 @@ class _EditableExtractedItem {
       return 'Enter a valid quantity';
     }
 
-    if (quantityController.text.trim().contains('.')) {
-      return 'Quantity must be a whole number';
-    }
-
     if (unitController.text.trim().isEmpty) {
       return 'Unit is required';
     }
@@ -674,10 +766,18 @@ class _EditableExtractedItem {
   ConfirmPriceItem toConfirmPriceItem() {
     final price = double.parse(priceController.text.trim());
     final quantity = _parseQuantity(quantityController.text) ?? 1;
+    final unitPriceText = unitPriceController.text.trim();
+    final unitSizeText = unitSizeController.text.trim();
+    final unitPrice =
+        unitPriceText.isEmpty ? null : double.tryParse(unitPriceText);
+    final unitSize =
+        unitSizeText.isEmpty ? null : num.tryParse(unitSizeText)?.toDouble();
     return ConfirmPriceItem(
       itemName: itemNameController.text.trim(),
       canonicalItemId: selectedCanonicalItem?.id,
       price: price,
+      unitPrice: unitPrice,
+      unitSize: unitSize,
       quantity: quantity,
       unit: unitController.text.trim(),
       confidence: confidence,
@@ -685,9 +785,17 @@ class _EditableExtractedItem {
     );
   }
 
-  bool _hasChanges(double currentPrice, int currentQuantity) {
+  bool _hasChanges(double currentPrice, num currentQuantity) {
     if (itemNameController.text.trim() != _initialItemName.trim()) return true;
     if (unitController.text.trim() != _initialUnit.trim()) return true;
+    final unitPriceText = unitPriceController.text.trim();
+    final unitSizeText = unitSizeController.text.trim();
+    final currentUnitPrice =
+        unitPriceText.isEmpty ? null : double.tryParse(unitPriceText);
+    final currentUnitSize =
+        unitSizeText.isEmpty ? null : num.tryParse(unitSizeText);
+    if (_initialUnitPrice != currentUnitPrice) return true;
+    if (_initialUnitSize != currentUnitSize) return true;
     if ((_initialPrice ?? -1) != currentPrice) return true;
     return _initialQuantity != currentQuantity;
   }
@@ -697,15 +805,17 @@ class _EditableExtractedItem {
     priceController.dispose();
     quantityController.dispose();
     unitController.dispose();
+    unitPriceController.dispose();
+    unitSizeController.dispose();
   }
 
-  static int? _parseQuantity(String? value) {
+  static num? _parseQuantity(String? value) {
     final trimmed = value?.trim() ?? '';
     if (trimmed.isEmpty) return null;
-    return int.tryParse(trimmed);
+    return num.tryParse(trimmed);
   }
 
-  static String _formatQuantity(int quantity) {
+  static String _formatQuantity(num quantity) {
     return quantity.toString();
   }
 }

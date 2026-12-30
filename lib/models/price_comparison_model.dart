@@ -4,6 +4,10 @@ class PriceComparisonModel {
   final String? lowestStoreName;
   final double? averagePrice;
   final int? totalEntries;
+  final double? lowestUnitPrice;
+  final double? lowestUnitSize;
+  final double? lowestQuantity;
+  final String? lowestUnit;
 
   const PriceComparisonModel({
     required this.lowestPrice,
@@ -11,6 +15,10 @@ class PriceComparisonModel {
     required this.lowestStoreName,
     required this.averagePrice,
     required this.totalEntries,
+    this.lowestUnitPrice,
+    this.lowestUnitSize,
+    this.lowestQuantity,
+    this.lowestUnit,
   });
 
   factory PriceComparisonModel.fromJson(Map<String, dynamic> json) {
@@ -24,6 +32,19 @@ class PriceComparisonModel {
               ? null
               : _readDouble(json['averagePrice']),
       totalEntries: _readInt(json['totalEntries']),
+      lowestUnitPrice:
+          json['lowestUnitPrice'] == null
+              ? null
+              : _readDouble(json['lowestUnitPrice']),
+      lowestUnitSize:
+          json['lowestUnitSize'] == null
+              ? null
+              : _readDouble(json['lowestUnitSize']),
+      lowestQuantity:
+          json['lowestQuantity'] == null
+              ? null
+              : _readDouble(json['lowestQuantity']),
+      lowestUnit: json['lowestUnit']?.toString(),
     );
   }
 }

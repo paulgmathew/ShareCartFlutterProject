@@ -33,12 +33,12 @@ class PriceOptimizationProvider extends ChangeNotifier {
   UserLocationModel? _savedLocation;
   UserLocationModel? get savedLocation => _savedLocation;
 
-  Future<void> comparePrices(String itemName) async {
+  Future<PriceComparisonModel?> comparePrices(String itemName) async {
     final query = itemName.trim();
     if (query.isEmpty) {
       _errorMessage = 'Enter an item name to compare prices.';
       notifyListeners();
-      return;
+      return null;
     }
 
     _comparisonLoading = true;
@@ -56,6 +56,7 @@ class PriceOptimizationProvider extends ChangeNotifier {
       _comparisonLoading = false;
       notifyListeners();
     }
+    return _errorMessage == null ? _comparison : null;
   }
 
   Future<void> loadNearbyStores({double? latitude, double? longitude}) async {

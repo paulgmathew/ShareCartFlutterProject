@@ -61,6 +61,8 @@ class ConfirmPriceItem {
   final String itemName;
   final String? canonicalItemId;
   final double price;
+  final double? unitPrice;
+  final double? unitSize;
   final num quantity;
   final String unit;
   final double? confidence;
@@ -70,6 +72,8 @@ class ConfirmPriceItem {
     required this.itemName,
     this.canonicalItemId,
     required this.price,
+    this.unitPrice,
+    this.unitSize,
     required this.quantity,
     required this.unit,
     required this.confidence,
@@ -81,6 +85,8 @@ class ConfirmPriceItem {
       itemName: (json['itemName'] ?? '').toString(),
       canonicalItemId: json['canonicalItemId']?.toString(),
       price: _readNum(json['price'])?.toDouble() ?? 0,
+      unitPrice: _readNum(json['unitPrice'])?.toDouble(),
+      unitSize: _readNum(json['unitSize'])?.toDouble(),
       quantity: _readNum(json['quantity']) ?? 0,
       unit: (json['unit'] ?? '').toString(),
       confidence: _readNum(json['confidence'])?.toDouble(),
@@ -94,6 +100,8 @@ class ConfirmPriceItem {
       if (canonicalItemId != null && canonicalItemId!.trim().isNotEmpty)
         'canonicalItemId': canonicalItemId,
       'price': price,
+      if (unitPrice != null) 'unitPrice': unitPrice,
+      if (unitSize != null) 'unitSize': unitSize,
       'quantity': _compactNum(quantity),
       'unit': unit,
       'edited': edited,
