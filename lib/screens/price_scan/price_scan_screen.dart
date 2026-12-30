@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
@@ -87,11 +88,34 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
       return;
     }
 
+    try {
+      await provider.loadNearbyStores(
+        latitude: initial.latitude,
+        longitude: initial.longitude,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Nearby store markers could not be loaded. You can still tap the map to select a location.',
+          ),
+        ),
+      );
+    }
+
+    if (!mounted) return;
     final picked = await showModalBottomSheet<StoreLocationPickerResult>(
       context: context,
       isScrollControlled: true,
       enableDrag: false,
-      builder: (_) => StoreLocationPickerSheet(initialLocation: initial),
+      builder:
+          (_) => StoreLocationPickerSheet(
+            initialLocation: initial,
+            nearbyStores: provider.nearbyStores,
+            extractedAddress: provider.storeAddress,
+            extractedStoreName: provider.storeName,
+          ),
     );
 
     if (!mounted || picked == null) {
@@ -109,7 +133,9 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
       _storeAddressController.text = picked.address ?? '';
       _latitudeController.text = _formatCoordinate(picked.latitude);
       _longitudeController.text = _formatCoordinate(picked.longitude);
-      if (_storeController.text.trim().isEmpty &&
+      if (picked.storeName != null && picked.storeName!.trim().isNotEmpty) {
+        _storeController.text = picked.storeName!.trim();
+      } else if (_storeController.text.trim().isEmpty &&
           picked.address != null &&
           picked.address!.trim().isNotEmpty) {
         _storeController.text = picked.address!;
@@ -118,6 +144,16 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
   }
 
   Future<LatLng?> _resolveInitialLocation(PriceProvider provider) async {
+    final extractedAddress = provider.storeAddress?.trim();
+    if (extractedAddress != null && extractedAddress.isNotEmpty) {
+      try {
+        final locations = await locationFromAddress(extractedAddress);
+        if (locations.isNotEmpty) {
+          return LatLng(locations.first.latitude, locations.first.longitude);
+        }
+      } catch (_) {}
+    }
+
     final latitude = provider.latitude;
     final longitude = provider.longitude;
     if (latitude != null && longitude != null) {
@@ -486,7 +522,9 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                         onPressed:
-                            provider.loading ? null : _openStoreLocationPicker,
+                            provider.loading || provider.nearbyStoresLoading
+                                ? null
+                                : _openStoreLocationPicker,
                         icon: const Icon(Icons.map_outlined),
                         label: const Text('Select Store on Map'),
                       ),

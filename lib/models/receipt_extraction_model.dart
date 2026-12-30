@@ -70,6 +70,7 @@ class ReceiptExtractionItemModel {
 class ReceiptExtractionResultModel {
   final bool success;
   final String? storeName;
+  final String? storeAddress;
   final double? confidence;
   final ReceiptScanType scanType;
   final List<ReceiptExtractionItemModel> items;
@@ -78,6 +79,7 @@ class ReceiptExtractionResultModel {
   const ReceiptExtractionResultModel({
     required this.success,
     required this.storeName,
+    required this.storeAddress,
     required this.confidence,
     required this.scanType,
     required this.items,
@@ -101,6 +103,7 @@ class ReceiptExtractionResultModel {
     return ReceiptExtractionResultModel(
       success: json['success'] == true,
       storeName: json['storeName']?.toString(),
+      storeAddress: json['storeAddress']?.toString(),
       confidence: _readDouble(json['confidence']),
       scanType: _receiptScanTypeFromJson(json['scanType']),
       items: items,
@@ -119,6 +122,9 @@ class ReceiptExtractionResultModel {
     final buffer = StringBuffer();
     if (storeName != null && storeName!.trim().isNotEmpty) {
       buffer.writeln('Store: ${storeName!.trim()}');
+    }
+    if (storeAddress != null && storeAddress!.trim().isNotEmpty) {
+      buffer.writeln('Address: ${storeAddress!.trim()}');
     }
     buffer.writeln('Scan type: ${scanType.apiValue}');
     if (confidence != null) {

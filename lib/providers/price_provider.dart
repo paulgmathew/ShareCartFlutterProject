@@ -3,6 +3,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models/confirm_prices_request_model.dart';
+import '../models/nearby_store_model.dart';
 import '../models/receipt_extraction_model.dart';
 import '../services/api_client.dart';
 import '../services/price_api_service.dart';
@@ -34,6 +35,9 @@ class PriceProvider extends ChangeNotifier {
   String? _storeName;
   String? get storeName => _storeName;
 
+  String? _storeAddress;
+  String? get storeAddress => _storeAddress;
+
   double? _latitude;
   double? get latitude => _latitude;
 
@@ -42,6 +46,12 @@ class PriceProvider extends ChangeNotifier {
 
   String? _selectedStoreAddress;
   String? get selectedStoreAddress => _selectedStoreAddress;
+
+  List<NearbyStoreModel> _nearbyStores = const [];
+  List<NearbyStoreModel> get nearbyStores => _nearbyStores;
+
+  bool _nearbyStoresLoading = false;
+  bool get nearbyStoresLoading => _nearbyStoresLoading;
 
   String? _imagePath;
   String? get imagePath => _imagePath;
@@ -105,6 +115,7 @@ class PriceProvider extends ChangeNotifier {
     _extractedItems = extraction.items;
     _scanType = extraction.scanType;
     _storeName = extraction.storeName?.trim();
+    _storeAddress = extraction.storeAddress?.trim();
 
     if (!extraction.success) {
       _errorMessage =
@@ -213,10 +224,12 @@ class PriceProvider extends ChangeNotifier {
       _latitude = position.latitude;
       _longitude = position.longitude;
       _selectedStoreAddress = null;
+      _storeAddress = null;
     } catch (_) {
       _latitude = null;
       _longitude = null;
       _selectedStoreAddress = null;
+      _storeAddress = null;
     }
   }
 
@@ -229,6 +242,25 @@ class PriceProvider extends ChangeNotifier {
     _longitude = longitude;
     _selectedStoreAddress = address?.trim().isEmpty ?? true ? null : address;
     notifyListeners();
+  }
+
+  Future<void> loadNearbyStores({
+    required double latitude,
+    required double longitude,
+  }) async {
+    _nearbyStoresLoading = true;
+    _nearbyStores = const [];
+    notifyListeners();
+
+    try {
+      _nearbyStores = await _priceApiService.getNearbyStores(
+        latitude: latitude,
+        longitude: longitude,
+      );
+    } finally {
+      _nearbyStoresLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<Position> _getCurrentPosition() async {
