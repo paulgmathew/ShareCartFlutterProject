@@ -10,6 +10,7 @@ import 'repositories/auth_repository.dart';
 import 'repositories/auth_session_repository.dart';
 import 'repositories/shopping_list_repository.dart';
 import 'screens/invite/invite_preview_screen.dart';
+import 'screens/auth/verify_email_screen.dart';
 import 'services/api_client.dart';
 import 'services/auth_api_service.dart';
 import 'services/item_api_service.dart';
@@ -60,6 +61,21 @@ void main() async {
 
   void handleIncomingLink(Uri uri) {
     final segments = uri.pathSegments;
+    final isVerificationLink =
+        (uri.scheme == 'sharecart' && uri.host == 'verify-email') ||
+        (uri.host == 'sharecart.app' &&
+            (segments.contains('verify-email') ||
+                uri.path.startsWith('/verify-email')));
+    if (isVerificationLink) {
+      final token = uri.queryParameters['token']?.trim();
+      if (token != null && token.isNotEmpty) {
+        appNavigatorKey.currentState?.push(
+          MaterialPageRoute(builder: (_) => VerifyEmailScreen(token: token)),
+        );
+      }
+      return;
+    }
+
     if (uri.host == 'sharecart.app' &&
         segments.length >= 2 &&
         segments[0] == 'invite') {
@@ -74,13 +90,8 @@ void main() async {
     }
   }
 
-  // Handle deep link on cold start
   final appLinks = AppLinks();
   final initialLink = await appLinks.getInitialLink();
-  if (initialLink != null) handleIncomingLink(initialLink);
-
-  // Handle deep links while the app is running
-  appLinks.uriLinkStream.listen(handleIncomingLink);
 
   authRepository = AuthRepository(
     authApiService: authApiService,
@@ -128,4 +139,11 @@ void main() async {
       child: ShareCartApp(appNavigatorKey: appNavigatorKey),
     ),
   );
+
+  appLinks.uriLinkStream.listen(handleIncomingLink);
+  if (initialLink != null) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      handleIncomingLink(initialLink);
+    });
+  }
 }

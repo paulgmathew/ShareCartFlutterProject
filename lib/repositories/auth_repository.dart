@@ -38,6 +38,13 @@ class AuthRepository {
     return _authApiService.verifyEmail(token);
   }
 
+  Future<VerifyEmailResponseModel> verifyEmailCode({
+    required String email,
+    required String code,
+  }) {
+    return _authApiService.verifyEmailCode(email: email, code: code);
+  }
+
   Future<VerifyEmailResponseModel> resendVerification(String email) async {
     return _authApiService.resendVerification(email);
   }

@@ -30,6 +30,17 @@ class AuthApiService {
     return VerifyEmailResponseModel.fromJson(json);
   }
 
+  Future<VerifyEmailResponseModel> verifyEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    final json = await _apiClient.post(
+      '/auth/verify-email',
+      body: {'email': email.trim(), 'code': code.trim()},
+    );
+    return VerifyEmailResponseModel.fromJson(json);
+  }
+
   Future<VerifyEmailResponseModel> resendVerification(String email) async {
     final request = ResendVerificationRequestModel(email: email.trim());
     final json = await _apiClient.post(
