@@ -107,6 +107,30 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> verifyEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    _isSubmitting = true;
+    _errorMessage = null;
+    _successMessage = null;
+    notifyListeners();
+
+    try {
+      final result = await _authRepository.verifyEmailCode(
+        email: email,
+        code: code,
+      );
+      _successMessage = result.message;
+    } on ApiException catch (e) {
+      _errorMessage = e.error.message;
+      rethrow;
+    } finally {
+      _isSubmitting = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> login({required String email, required String password}) async {
     _isSubmitting = true;
     _errorMessage = null;
