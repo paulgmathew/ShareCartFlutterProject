@@ -283,7 +283,24 @@ class _BestPricesTabState extends State<_BestPricesTab> {
                     child: Card(
                       child: ListTile(
                         title: Text(item.itemName),
-                        subtitle: Text(item.storeName ?? 'Unknown store'),
+                        subtitle: Text(
+                          [
+                            item.storeName ?? 'Unknown store',
+                            if (_formatUnitDetails(
+                                  unitPrice: item.unitPrice,
+                                  unitSize: item.unitSize,
+                                  quantity: item.quantity,
+                                  unit: item.unit,
+                                ) !=
+                                null)
+                              _formatUnitDetails(
+                                unitPrice: item.unitPrice,
+                                unitSize: item.unitSize,
+                                quantity: item.quantity,
+                                unit: item.unit,
+                              )!,
+                          ].join(' • '),
+                        ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -338,6 +355,53 @@ String _formatCurrency(double value) {
   return '\$${value.toStringAsFixed(2)}';
 }
 
+String? _formatUnitDetails({
+  double? unitPrice,
+  double? unitSize,
+  double? quantity,
+  String? unit,
+}) {
+  final parts = <String>[];
+  if (unitPrice != null) {
+    final unitLabel = unit?.trim();
+    if (unitSize != null) {
+      parts.add(
+        '${_formatCurrency(unitPrice)} / ${_formatNumber(unitSize)} ${unitLabel ?? 'unit'}',
+      );
+    } else if (unitLabel != null && unitLabel.isNotEmpty) {
+      parts.add('${_formatCurrency(unitPrice)} / $unitLabel');
+    } else {
+      parts.add(_formatCurrency(unitPrice));
+    }
+  }
+  if (quantity != null && quantity > 0) {
+    final unitLabel = unit?.trim();
+    parts.add(
+      '${_formatNumber(quantity)}${unitLabel == null || unitLabel.isEmpty ? '' : ' $unitLabel'}',
+    );
+  }
+  return parts.isEmpty ? null : parts.join(' • ');
+}
+
+String _historyQuantityLabel(ItemPriceModel item) {
+  final details = _formatUnitDetails(
+    unitPrice: item.unitPrice,
+    unitSize: item.unitSize,
+    quantity: item.quantity,
+    unit: item.unit,
+  );
+  return details == null ? '' : ' • $details';
+}
+
+String _formatNumber(num value) {
+  return value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value
+          .toStringAsFixed(3)
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceFirst(RegExp(r'\.$'), '');
+}
+
 class _PriceHistoryTile extends StatelessWidget {
   final ItemPriceModel item;
   final Future<bool> Function() onConfirmDelete;
@@ -367,7 +431,7 @@ class _PriceHistoryTile extends StatelessWidget {
           title: Text(item.itemName),
           subtitle: Text(
             '${item.storeName ?? 'Unknown store'}'
-            ' • ${item.unit ?? 'unit n/a'}'
+            '${_historyQuantityLabel(item)}'
             ' • ${_formatCapturedAt(item.capturedAt)}',
           ),
           trailing: Text(

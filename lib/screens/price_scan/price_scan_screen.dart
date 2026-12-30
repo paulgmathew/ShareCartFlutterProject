@@ -392,7 +392,7 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
                                               decimal: true,
                                             ),
                                         decoration: const InputDecoration(
-                                          labelText: 'Price',
+                                          labelText: 'Total Paid',
                                           border: OutlineInputBorder(),
                                         ),
                                       ),
@@ -406,7 +406,7 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
                                               decimal: true,
                                             ),
                                         decoration: const InputDecoration(
-                                          labelText: 'Quantity',
+                                          labelText: 'Qty / Weight',
                                           border: OutlineInputBorder(),
                                         ),
                                       ),
@@ -420,6 +420,39 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
                                     labelText: 'Unit',
                                     border: OutlineInputBorder(),
                                   ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: item.unitPriceController,
+                                        keyboardType:
+                                            const TextInputType.numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Unit Price',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: item.unitSizeController,
+                                        keyboardType:
+                                            const TextInputType.numberWithOptions(
+                                              decimal: true,
+                                            ),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Unit Size',
+                                          hintText: 'e.g. 0.5',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 if (item.helperText.isNotEmpty) ...[
                                   const SizedBox(height: 8),
@@ -604,12 +637,16 @@ class _EditableExtractedItem {
   final TextEditingController priceController;
   final TextEditingController quantityController;
   final TextEditingController unitController;
+  final TextEditingController unitPriceController;
+  final TextEditingController unitSizeController;
   final String helperText;
   final double? confidence;
+  final double? _initialUnitPrice;
+  final num? _initialUnitSize;
   final bool manuallyAdded;
   final String _initialItemName;
   final double? _initialPrice;
-  final int _initialQuantity;
+  final num _initialQuantity;
   final String _initialUnit;
 
   _EditableExtractedItem({
@@ -617,17 +654,23 @@ class _EditableExtractedItem {
     required this.priceController,
     required this.quantityController,
     required this.unitController,
+    required this.unitPriceController,
+    required this.unitSizeController,
     required this.helperText,
     required this.confidence,
+    required double? initialUnitPrice,
+    required num? initialUnitSize,
     required this.manuallyAdded,
     required String initialItemName,
     required double? initialPrice,
-    required int initialQuantity,
+    required num initialQuantity,
     required String initialUnit,
   }) : _initialItemName = initialItemName,
        _initialPrice = initialPrice,
        _initialQuantity = initialQuantity,
-       _initialUnit = initialUnit;
+       _initialUnit = initialUnit,
+       _initialUnitPrice = initialUnitPrice,
+       _initialUnitSize = initialUnitSize;
 
   factory _EditableExtractedItem.fromExtraction(
     ReceiptExtractionItemModel item,
@@ -638,6 +681,9 @@ class _EditableExtractedItem {
             ? 'each'
             : item.unit!.trim();
     final helperBits = <String>[];
+    if (item.unitPrice != null) {
+      helperBits.add('Unit price: ${item.unitPrice!.toStringAsFixed(2)}');
+    }
     if (item.confidence != null) {
       helperBits.add('Confidence: ${item.confidence!.toStringAsFixed(2)}');
     }
@@ -651,8 +697,16 @@ class _EditableExtractedItem {
         text: _formatQuantity(quantity),
       ),
       unitController: TextEditingController(text: unit),
+      unitPriceController: TextEditingController(
+        text: item.unitPrice == null ? '' : item.unitPrice!.toStringAsFixed(2),
+      ),
+      unitSizeController: TextEditingController(
+        text: item.unitSize == null ? '' : item.unitSize.toString(),
+      ),
       helperText: helperBits.join(' · '),
       confidence: item.confidence,
+      initialUnitPrice: item.unitPrice,
+      initialUnitSize: item.unitSize,
       manuallyAdded: false,
       initialItemName: item.name,
       initialPrice: item.price,
@@ -667,8 +721,12 @@ class _EditableExtractedItem {
       priceController: TextEditingController(),
       quantityController: TextEditingController(text: '1'),
       unitController: TextEditingController(text: 'each'),
+      unitPriceController: TextEditingController(),
+      unitSizeController: TextEditingController(),
       helperText: '',
       confidence: null,
+      initialUnitPrice: null,
+      initialUnitSize: null,
       manuallyAdded: true,
       initialItemName: '',
       initialPrice: null,
@@ -698,10 +756,6 @@ class _EditableExtractedItem {
       return 'Enter a valid quantity';
     }
 
-    if (quantityController.text.trim().contains('.')) {
-      return 'Quantity must be a whole number';
-    }
-
     if (unitController.text.trim().isEmpty) {
       return 'Unit is required';
     }
@@ -712,10 +766,18 @@ class _EditableExtractedItem {
   ConfirmPriceItem toConfirmPriceItem() {
     final price = double.parse(priceController.text.trim());
     final quantity = _parseQuantity(quantityController.text) ?? 1;
+    final unitPriceText = unitPriceController.text.trim();
+    final unitSizeText = unitSizeController.text.trim();
+    final unitPrice =
+        unitPriceText.isEmpty ? null : double.tryParse(unitPriceText);
+    final unitSize =
+        unitSizeText.isEmpty ? null : num.tryParse(unitSizeText)?.toDouble();
     return ConfirmPriceItem(
       itemName: itemNameController.text.trim(),
       canonicalItemId: selectedCanonicalItem?.id,
       price: price,
+      unitPrice: unitPrice,
+      unitSize: unitSize,
       quantity: quantity,
       unit: unitController.text.trim(),
       confidence: confidence,
@@ -723,9 +785,17 @@ class _EditableExtractedItem {
     );
   }
 
-  bool _hasChanges(double currentPrice, int currentQuantity) {
+  bool _hasChanges(double currentPrice, num currentQuantity) {
     if (itemNameController.text.trim() != _initialItemName.trim()) return true;
     if (unitController.text.trim() != _initialUnit.trim()) return true;
+    final unitPriceText = unitPriceController.text.trim();
+    final unitSizeText = unitSizeController.text.trim();
+    final currentUnitPrice =
+        unitPriceText.isEmpty ? null : double.tryParse(unitPriceText);
+    final currentUnitSize =
+        unitSizeText.isEmpty ? null : num.tryParse(unitSizeText);
+    if (_initialUnitPrice != currentUnitPrice) return true;
+    if (_initialUnitSize != currentUnitSize) return true;
     if ((_initialPrice ?? -1) != currentPrice) return true;
     return _initialQuantity != currentQuantity;
   }
@@ -735,15 +805,17 @@ class _EditableExtractedItem {
     priceController.dispose();
     quantityController.dispose();
     unitController.dispose();
+    unitPriceController.dispose();
+    unitSizeController.dispose();
   }
 
-  static int? _parseQuantity(String? value) {
+  static num? _parseQuantity(String? value) {
     final trimmed = value?.trim() ?? '';
     if (trimmed.isEmpty) return null;
-    return int.tryParse(trimmed);
+    return num.tryParse(trimmed);
   }
 
-  static String _formatQuantity(int quantity) {
+  static String _formatQuantity(num quantity) {
     return quantity.toString();
   }
 }

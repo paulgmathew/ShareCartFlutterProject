@@ -9,6 +9,8 @@ This checklist tracks the remaining work for selecting store locations after a r
 - [x] Show the extracted address as an address candidate in the picker.
 - [x] Rank nearby saved-store candidates against the extracted address.
 - [x] Allow the user to choose an extracted address or a saved-store candidate.
+- [x] Capture total paid separately from unit price.
+- [x] Support decimal quantities and weights such as pounds and grams.
 - [x] Open a store location picker after a successful scan.
 - [x] Start the map at the extracted coordinates or current device position.
 - [x] Allow the user to drag the map and select the center-point location.

@@ -5,6 +5,28 @@ import '../../models/price_comparison_model.dart';
 import '../../providers/price_optimization_provider.dart';
 import 'price_location_settings_screen.dart';
 
+String? _comparisonUnitDetails(PriceComparisonModel comparison) {
+  final parts = <String>[];
+  if (comparison.lowestUnitPrice != null) {
+    if (comparison.lowestUnitSize != null) {
+      parts.add(
+        '\$${comparison.lowestUnitPrice!.toStringAsFixed(2)} / ${comparison.lowestUnitSize!.toString()} ${comparison.lowestUnit ?? 'unit'}',
+      );
+    } else if (comparison.lowestUnit != null &&
+        comparison.lowestUnit!.trim().isNotEmpty) {
+      parts.add(
+        '\$${comparison.lowestUnitPrice!.toStringAsFixed(2)} / ${comparison.lowestUnit}',
+      );
+    }
+  }
+  if (comparison.lowestQuantity != null && comparison.lowestQuantity! > 0) {
+    parts.add(
+      '${comparison.lowestQuantity!.toString()}${comparison.lowestUnit == null || comparison.lowestUnit!.isEmpty ? '' : ' ${comparison.lowestUnit}'}',
+    );
+  }
+  return parts.isEmpty ? null : parts.join(' • ');
+}
+
 class BestStoreScreen extends StatefulWidget {
   final String itemName;
 
@@ -176,7 +198,8 @@ class _BestStoreScreenState extends State<BestStoreScreen> {
                 ),
                 child: Text(
                   'Lowest: ${comparison.lowestStoreName ?? 'Unknown store'}'
-                  '${comparison.lowestPrice == null ? '' : ' at \$${comparison.lowestPrice!.toStringAsFixed(2)}'}',
+                  '${comparison.lowestPrice == null ? '' : ' at \$${comparison.lowestPrice!.toStringAsFixed(2)}'}'
+                  '${_comparisonUnitDetails(comparison) == null ? '' : '\n${_comparisonUnitDetails(comparison)!}'}',
                 ),
               ),
             if (comparison.averagePrice != null ||

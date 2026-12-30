@@ -128,6 +128,7 @@ class _BestStoreTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final unitDetails = _formatStoreUnitDetails(store);
     return Card(
       elevation: highlight ? 3 : 0,
       child: ListTile(
@@ -139,7 +140,12 @@ class _BestStoreTile extends StatelessWidget {
           child: Text(highlight ? '1' : '•'),
         ),
         title: Text(store.storeName),
-        subtitle: Text(highlight ? 'Cheapest result' : 'Ranked result'),
+        subtitle: Text(
+          [
+            highlight ? 'Cheapest result' : 'Ranked result',
+            if (unitDetails != null) unitDetails,
+          ].join(' • '),
+        ),
         trailing: Text(
           '\$${store.lowestPrice.toStringAsFixed(2)}',
           style: Theme.of(context).textTheme.titleMedium,
@@ -147,4 +153,23 @@ class _BestStoreTile extends StatelessWidget {
       ),
     );
   }
+}
+
+String? _formatStoreUnitDetails(BestStoreOptionModel store) {
+  final parts = <String>[];
+  if (store.unitPrice != null) {
+    if (store.unitSize != null) {
+      parts.add(
+        '\$${store.unitPrice!.toStringAsFixed(2)} / ${store.unitSize!.toString()} ${store.unit ?? 'unit'}',
+      );
+    } else if (store.unit != null && store.unit!.trim().isNotEmpty) {
+      parts.add('\$${store.unitPrice!.toStringAsFixed(2)} / ${store.unit}');
+    }
+  }
+  if (store.quantity != null && store.quantity! > 0) {
+    parts.add(
+      '${store.quantity!.toString()}${store.unit == null || store.unit!.isEmpty ? '' : ' ${store.unit}'}',
+    );
+  }
+  return parts.isEmpty ? null : parts.join(' • ');
 }

@@ -27,6 +27,8 @@ double? _readDouble(Object? value) {
 class ReceiptExtractionItemModel {
   final String name;
   final double? price;
+  final double? unitPrice;
+  final double? unitSize;
   final String? quantity;
   final String? unit;
   final double? confidence;
@@ -34,6 +36,8 @@ class ReceiptExtractionItemModel {
   const ReceiptExtractionItemModel({
     required this.name,
     this.price,
+    this.unitPrice,
+    this.unitSize,
     this.quantity,
     this.unit,
     this.confidence,
@@ -43,6 +47,8 @@ class ReceiptExtractionItemModel {
     return ReceiptExtractionItemModel(
       name: (json['name'] ?? '').toString(),
       price: _readDouble(json['price']),
+      unitPrice: _readDouble(json['unitPrice']),
+      unitSize: _readDouble(json['unitSize']),
       quantity: json['quantity']?.toString(),
       unit: json['unit']?.toString(),
       confidence: _readDouble(json['confidence']),
@@ -53,6 +59,12 @@ class ReceiptExtractionItemModel {
     final buffer = StringBuffer('- $name');
     if (price != null) {
       buffer.write(' | price: ${price!.toStringAsFixed(2)}');
+    }
+    if (unitPrice != null) {
+      buffer.write(' | unit price: ${unitPrice!.toStringAsFixed(2)}');
+    }
+    if (unitSize != null) {
+      buffer.write(' | unit size: ${unitSize!.toString()}');
     }
     if (quantity != null && quantity!.trim().isNotEmpty) {
       buffer.write(' | quantity: ${quantity!.trim()}');
