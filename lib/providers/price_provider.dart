@@ -40,6 +40,9 @@ class PriceProvider extends ChangeNotifier {
   double? _longitude;
   double? get longitude => _longitude;
 
+  String? _selectedStoreAddress;
+  String? get selectedStoreAddress => _selectedStoreAddress;
+
   String? _imagePath;
   String? get imagePath => _imagePath;
 
@@ -159,6 +162,7 @@ class PriceProvider extends ChangeNotifier {
         scanType: _scanType,
         store: StoreInfo(
           name: _storeName!,
+          address: _selectedStoreAddress,
           latitude: _latitude,
           longitude: _longitude,
         ),
@@ -208,10 +212,23 @@ class PriceProvider extends ChangeNotifier {
       final position = await _getCurrentPosition();
       _latitude = position.latitude;
       _longitude = position.longitude;
+      _selectedStoreAddress = null;
     } catch (_) {
       _latitude = null;
       _longitude = null;
+      _selectedStoreAddress = null;
     }
+  }
+
+  void setStoreLocation({
+    required double latitude,
+    required double longitude,
+    String? address,
+  }) {
+    _latitude = latitude;
+    _longitude = longitude;
+    _selectedStoreAddress = address?.trim().isEmpty ?? true ? null : address;
+    notifyListeners();
   }
 
   Future<Position> _getCurrentPosition() async {

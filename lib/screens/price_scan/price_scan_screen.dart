@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/canonical_item_model.dart';
@@ -9,6 +11,7 @@ import '../../models/receipt_extraction_model.dart';
 import '../../providers/price_provider.dart';
 import '../../services/price_api_service.dart';
 import '../../services/receipt_extraction_api_service.dart';
+import '../../widgets/store_location_picker_sheet.dart';
 import '../../widgets/canonical_item_picker.dart';
 
 class PriceScanScreen extends StatelessWidget {
@@ -36,8 +39,12 @@ class _PriceScanBody extends StatefulWidget {
 
 class _PriceScanBodyState extends State<_PriceScanBody> {
   final _storeController = TextEditingController();
+  final _storeAddressController = TextEditingController();
+  final _latitudeController = TextEditingController();
+  final _longitudeController = TextEditingController();
   ReceiptScanType _scanType = ReceiptScanType.receipt;
   List<_EditableExtractedItem> _editableItems = const [];
+  String? _selectedStoreAddress;
 
   @override
   void dispose() {
@@ -45,6 +52,9 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
       item.dispose();
     }
     _storeController.dispose();
+    _storeAddressController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
     super.dispose();
   }
 
@@ -56,9 +66,89 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
     setState(() {
       _rebuildEditableItems(provider.extractedItems);
       _storeController.text = provider.storeName ?? '';
+      _selectedStoreAddress = provider.selectedStoreAddress;
+      _storeAddressController.text = provider.selectedStoreAddress ?? '';
+      _latitudeController.text = _formatCoordinate(provider.latitude);
+      _longitudeController.text = _formatCoordinate(provider.longitude);
     });
 
+    if (provider.errorMessage == null) {
+      await _openStoreLocationPicker();
+    }
+
     _showErrorIfAny(provider);
+  }
+
+  Future<void> _openStoreLocationPicker() async {
+    final provider = context.read<PriceProvider>();
+
+    final initial = await _resolveInitialLocation(provider);
+    if (!mounted || initial == null) {
+      return;
+    }
+
+    final picked = await showModalBottomSheet<StoreLocationPickerResult>(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: false,
+      builder: (_) => StoreLocationPickerSheet(initialLocation: initial),
+    );
+
+    if (!mounted || picked == null) {
+      return;
+    }
+
+    provider.setStoreLocation(
+      latitude: picked.latitude,
+      longitude: picked.longitude,
+      address: picked.address,
+    );
+
+    setState(() {
+      _selectedStoreAddress = picked.address;
+      _storeAddressController.text = picked.address ?? '';
+      _latitudeController.text = _formatCoordinate(picked.latitude);
+      _longitudeController.text = _formatCoordinate(picked.longitude);
+      if (_storeController.text.trim().isEmpty &&
+          picked.address != null &&
+          picked.address!.trim().isNotEmpty) {
+        _storeController.text = picked.address!;
+      }
+    });
+  }
+
+  Future<LatLng?> _resolveInitialLocation(PriceProvider provider) async {
+    final latitude = provider.latitude;
+    final longitude = provider.longitude;
+    if (latitude != null && longitude != null) {
+      return LatLng(latitude, longitude);
+    }
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        return null;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return null;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      return LatLng(position.latitude, position.longitude);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _confirm() async {
@@ -69,6 +159,19 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
       ).showSnackBar(const SnackBar(content: Text('Store name is required')));
       return;
     }
+
+    final latitude = _parseLatitude(_latitudeController.text);
+    final longitude = _parseLongitude(_longitudeController.text);
+    if (latitude == null || longitude == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter valid latitude and longitude values'),
+        ),
+      );
+      return;
+    }
+
+    final storeAddress = _storeAddressController.text.trim();
 
     final confirmedItems = <ConfirmPriceItem>[];
     for (var index = 0; index < _editableItems.length; index++) {
@@ -98,6 +201,11 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
     }
 
     final provider = context.read<PriceProvider>();
+    provider.setStoreLocation(
+      latitude: latitude,
+      longitude: longitude,
+      address: storeAddress.isEmpty ? null : storeAddress,
+    );
     await provider.confirmPrices(storeName: storeName, items: confirmedItems);
 
     if (!mounted) return;
@@ -321,6 +429,67 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
                           border: OutlineInputBorder(),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _storeAddressController,
+                        decoration: const InputDecoration(
+                          labelText: 'Store Address',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _latitudeController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    signed: true,
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Latitude',
+                                hintText: 'e.g. 37.421998',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _longitudeController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    signed: true,
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Longitude',
+                                hintText: 'e.g. -122.084000',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (_selectedStoreAddress != null &&
+                          _selectedStoreAddress!.trim().isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Selected location: $_selectedStoreAddress',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed:
+                            provider.loading ? null : _openStoreLocationPicker,
+                        icon: const Icon(Icons.map_outlined),
+                        label: const Text('Select Store on Map'),
+                      ),
                       const SizedBox(height: 16),
                       FilledButton(
                         onPressed: provider.loading ? null : _confirm,
@@ -363,6 +532,31 @@ class _PriceScanBodyState extends State<_PriceScanBody> {
       updatedItems.removeAt(index);
       _editableItems = updatedItems;
     });
+  }
+
+  String _formatCoordinate(double? value) {
+    if (value == null) {
+      return '';
+    }
+    return value.toStringAsFixed(6);
+  }
+
+  double? _parseLatitude(String value) {
+    final latitude = double.tryParse(value.trim());
+    if (latitude == null || latitude < -90 || latitude > 90) {
+      return null;
+    }
+
+    return latitude;
+  }
+
+  double? _parseLongitude(String value) {
+    final longitude = double.tryParse(value.trim());
+    if (longitude == null || longitude < -180 || longitude > 180) {
+      return null;
+    }
+
+    return longitude;
   }
 }
 
