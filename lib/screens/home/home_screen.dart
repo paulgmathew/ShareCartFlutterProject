@@ -230,10 +230,13 @@ class HomeScreen extends StatelessWidget {
     });
   }
 
-  void _navigateToDetail(BuildContext context, String listId) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => ListDetailScreen(listId: listId)));
+  Future<void> _navigateToDetail(BuildContext context, String listId) async {
+    final deleted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => ListDetailScreen(listId: listId)),
+    );
+    if (deleted == true && context.mounted) {
+      await context.read<HomeProvider>().refresh();
+    }
   }
 
   String _listSubtitle(ShoppingListSummaryModel list) {

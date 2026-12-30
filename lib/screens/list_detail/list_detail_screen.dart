@@ -70,6 +70,31 @@ class _ListDetailBody extends StatelessWidget {
                   icon: const Icon(Icons.refresh),
                   onPressed: () => provider.loadList(listId),
                 ),
+                PopupMenuButton<String>(
+                  tooltip: 'List options',
+                  onSelected: (value) {
+                    if (value == 'delete') {
+                      _confirmDeleteList(context, provider, list);
+                    }
+                  },
+                  itemBuilder:
+                      (context) => [
+                        if (_isOwner(context, list))
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(Icons.delete_outline, color: Colors.red),
+                                SizedBox(width: 10),
+                                Text(
+                                  'Delete list',
+                                  style: TextStyle(color: Colors.red),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                ),
               ],
             ],
           ),
@@ -85,6 +110,55 @@ class _ListDetailBody extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _confirmDeleteList(
+    BuildContext context,
+    ListDetailProvider provider,
+    dynamic list,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            icon: const Icon(Icons.delete_outline, color: Colors.red, size: 34),
+            title: Text('Delete ${list.name}?'),
+            content: Text(
+              'This permanently deletes ${list.items.length} items and removes '
+              'the list for all members.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Delete List'),
+              ),
+            ],
+          ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await provider.deleteList();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Shopping list deleted.')));
+      Navigator.of(context).pop(true);
+    } on ApiException {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            provider.errorMessage ?? 'Could not delete the shopping list.',
+          ),
+        ),
+      );
+    }
   }
 
   Widget _buildBody(BuildContext context, ListDetailProvider provider) {

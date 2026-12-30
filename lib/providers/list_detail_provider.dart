@@ -163,6 +163,21 @@ class ListDetailProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> deleteList() async {
+    final list = _shoppingList;
+    if (list == null) return;
+
+    try {
+      await _repository.deleteList(list.id);
+      _shoppingList = null;
+      _safeNotifyListeners();
+    } on ApiException catch (e) {
+      _errorMessage = e.error.message;
+      _safeNotifyListeners();
+      rethrow;
+    }
+  }
+
   void clearError() {
     _errorMessage = null;
     _safeNotifyListeners();

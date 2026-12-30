@@ -279,6 +279,7 @@ Implemented backend endpoint coverage:
 - **Auth**: `AuthGate`, `LoginScreen`, `RegisterScreen`
 - **Home**: list overview, refresh, create/open list, QR scan entry action
 - **List Detail**: list items, member management, invite/share actions
+- Owner-only list deletion is available from the list detail overflow menu.
 - **Invite**: preview, QR generation widget, QR scan screen
 - **Price Scan**: receipt/price-tag capture, AI extracted summary, multi-item editable rows, batched confirmation, nearby stores
 
