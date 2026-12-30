@@ -19,7 +19,10 @@ class VerifyEmailScreen extends StatefulWidget {
 class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   final _emailController = TextEditingController();
   final _codeController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   bool _verified = false;
+  bool _obscurePassword = true;
 
   @override
   void initState() {
@@ -36,6 +39,8 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   void dispose() {
     _emailController.dispose();
     _codeController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -81,6 +86,34 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     }
   }
 
+  Future<void> _completeRegistration() async {
+    final token = context.read<AuthProvider>().completionToken;
+    if (token == null || token.isEmpty) {
+      _showError('Verification session expired. Verify the email again.');
+      return;
+    }
+    if (_passwordController.text.length < 8 ||
+        _passwordController.text != _confirmPasswordController.text) {
+      _showError('Enter matching passwords with at least 8 characters.');
+      return;
+    }
+
+    try {
+      await context.read<AuthProvider>().completeRegistration(
+        completionToken: token,
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } on ApiException {
+      if (!mounted) return;
+      _showError(
+        context.read<AuthProvider>().errorMessage ??
+            'Could not finish account creation.',
+      );
+    }
+  }
+
   Future<void> _resendVerification() async {
     final email = _emailController.text.trim();
     if (email.isEmpty || !email.contains('@')) {
@@ -118,6 +151,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final needsPassword = _verified && auth.completionToken != null;
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -168,14 +202,20 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      _verified ? 'Email verified!' : 'Check your inbox',
+                      _verified
+                          ? needsPassword
+                              ? 'Set your password'
+                              : 'Email verified!'
+                          : 'Check your inbox',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     const SizedBox(height: 8),
                     Text(
                       _verified
-                          ? 'Your account is ready. Continue to login and start sharing lists.'
+                          ? needsPassword
+                              ? 'Your email is verified. Choose a password to finish creating the account.'
+                              : 'Your account is ready. Return to login to continue.'
                           : 'Tap the verification button in the email, or enter the 6-digit code below.',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
@@ -183,7 +223,45 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       ),
                     ),
                     const SizedBox(height: 28),
-                    if (_verified)
+                    if (_verified && needsPassword) ...[
+                      TextFormField(
+                        controller: _passwordController,
+                        obscureText: _obscurePassword,
+                        autofillHints: const [AutofillHints.newPassword],
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            onPressed:
+                                () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _confirmPasswordController,
+                        obscureText: _obscurePassword,
+                        autofillHints: const [AutofillHints.newPassword],
+                        decoration: const InputDecoration(
+                          labelText: 'Confirm password',
+                          prefixIcon: Icon(Icons.lock_outline),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      FilledButton.icon(
+                        onPressed:
+                            auth.isSubmitting ? null : _completeRegistration,
+                        icon: const Icon(Icons.check),
+                        label: const Text('Create Account'),
+                      ),
+                    ] else if (_verified) ...[
                       FilledButton.icon(
                         onPressed:
                             () => Navigator.of(
@@ -191,8 +269,8 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                             ).popUntil((route) => route.isFirst),
                         icon: const Icon(Icons.login),
                         label: const Text('Continue to Login'),
-                      )
-                    else ...[
+                      ),
+                    ] else ...[
                       TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,

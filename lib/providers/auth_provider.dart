@@ -29,6 +29,9 @@ class AuthProvider extends ChangeNotifier {
   String? _successMessage;
   String? get successMessage => _successMessage;
 
+  String? _completionToken;
+  String? get completionToken => _completionToken;
+
   bool get isAuthenticated => _authRepository.isAuthenticated;
   String? get userId => _authRepository.userId;
   String? get email => _authRepository.email;
@@ -45,10 +48,27 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> register({
-    required String email,
+  Future<void> register({required String email, String? name}) async {
+    _isSubmitting = true;
+    _errorMessage = null;
+    _successMessage = null;
+    notifyListeners();
+
+    try {
+      final result = await _authRepository.register(email: email, name: name);
+      _successMessage = result.message;
+    } on ApiException catch (e) {
+      _errorMessage = e.error.message;
+      rethrow;
+    } finally {
+      _isSubmitting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> completeRegistration({
+    required String completionToken,
     required String password,
-    String? name,
   }) async {
     _isSubmitting = true;
     _errorMessage = null;
@@ -56,12 +76,10 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await _authRepository.register(
-        email: email,
+      await _authRepository.completeRegistration(
+        completionToken: completionToken,
         password: password,
-        name: name,
       );
-      _successMessage = result.message;
     } on ApiException catch (e) {
       _errorMessage = e.error.message;
       rethrow;
@@ -80,6 +98,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       final result = await _authRepository.verifyEmail(token);
       _successMessage = result.message;
+      _completionToken = result.completionToken;
     } on ApiException catch (e) {
       _errorMessage = e.error.message;
       rethrow;
@@ -98,6 +117,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       final result = await _authRepository.resendVerification(email);
       _successMessage = result.message;
+      _completionToken = result.completionToken;
     } on ApiException catch (e) {
       _errorMessage = e.error.message;
       rethrow;
@@ -122,6 +142,7 @@ class AuthProvider extends ChangeNotifier {
         code: code,
       );
       _successMessage = result.message;
+      _completionToken = result.completionToken;
     } on ApiException catch (e) {
       _errorMessage = e.error.message;
       rethrow;

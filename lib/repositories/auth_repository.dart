@@ -24,14 +24,20 @@ class AuthRepository {
 
   Future<RegisterResponseModel> register({
     required String email,
-    required String password,
     String? name,
   }) async {
-    return _authApiService.register(
-      email: email,
+    return _authApiService.register(email: email, name: name);
+  }
+
+  Future<void> completeRegistration({
+    required String completionToken,
+    required String password,
+  }) async {
+    final auth = await _authApiService.completeRegistration(
+      completionToken: completionToken,
       password: password,
-      name: name,
     );
+    await _sessionRepository.setSession(auth);
   }
 
   Future<VerifyEmailResponseModel> verifyEmail(String token) async {
