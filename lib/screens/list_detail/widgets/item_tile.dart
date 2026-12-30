@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/item_model.dart';
+import '../../../models/price_comparison_model.dart';
 
 class ItemTile extends StatelessWidget {
   final ItemModel item;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
   final VoidCallback onEdit;
+  final PriceComparisonModel? bestPriceHint;
 
   const ItemTile({
     super.key,
@@ -14,10 +16,15 @@ class ItemTile extends StatelessWidget {
     required this.onToggle,
     required this.onDelete,
     required this.onEdit,
+    this.bestPriceHint,
   });
 
   @override
   Widget build(BuildContext context) {
+    final quantity = item.quantity?.trim();
+    final cheapestStore = bestPriceHint?.lowestStoreName?.trim();
+    final lowestPrice = bestPriceHint?.lowestPrice;
+
     return Dismissible(
       key: ValueKey(item.id),
       direction: DismissDirection.endToStart,
@@ -41,7 +48,40 @@ class ItemTile extends StatelessWidget {
                   ? const TextStyle(decoration: TextDecoration.lineThrough)
                   : null,
         ),
-        subtitle: item.quantity != null ? Text('Qty: ${item.quantity}') : null,
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (quantity != null && quantity.isNotEmpty) Text('Qty: $quantity'),
+            if (cheapestStore != null &&
+                cheapestStore.isNotEmpty &&
+                lowestPrice != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.savings_outlined,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        'Best: $cheapestStore - \$${lowestPrice.toStringAsFixed(2)}',
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
         trailing: IconButton(
           icon: const Icon(Icons.edit_outlined, size: 20),
           onPressed: onEdit,

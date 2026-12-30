@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../../models/canonical_item_model.dart';
 import '../../../models/item_model.dart';
+import '../../../models/price_comparison_model.dart';
 import '../../../providers/list_detail_provider.dart';
 import '../../../services/api_client.dart';
+import '../../../services/price_api_service.dart';
 import '../../../widgets/canonical_item_picker.dart';
 
 class AddItemSheet extends StatefulWidget {
@@ -24,6 +26,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
   CanonicalItemModel? _selectedCanonicalItem;
   bool _isSubmitting = false;
   String? _error;
+  PriceComparisonModel? _bestPriceHint;
+  bool _loadingBestPrice = false;
+  String? _hintItemName;
 
   bool get _isEditing => widget.editItem != null;
 
@@ -45,6 +50,68 @@ class _AddItemSheetState extends State<AddItemSheet> {
     _quantityController.dispose();
     _categoryController.dispose();
     super.dispose();
+  }
+
+  Widget _buildBestPriceHint() {
+    final hint = _bestPriceHint;
+    final storeName = hint?.lowestStoreName?.trim();
+    final lowestPrice = hint?.lowestPrice;
+    if (storeName == null || storeName.isEmpty || lowestPrice == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.savings_outlined,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Cheapest in your history: $storeName at \$${lowestPrice.toStringAsFixed(2)}',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _loadBestPrice(CanonicalItemModel item) async {
+    final itemName = item.name.trim();
+    setState(() {
+      _hintItemName = itemName;
+      _loadingBestPrice = true;
+      _bestPriceHint = null;
+    });
+
+    try {
+      final hint = await context.read<PriceApiService>().comparePrices(
+        itemName,
+      );
+      if (!mounted || _hintItemName != itemName) return;
+      setState(() {
+        _bestPriceHint = hint;
+      });
+    } catch (_) {
+      if (!mounted || _hintItemName != itemName) return;
+      setState(() {
+        _bestPriceHint = null;
+      });
+    } finally {
+      if (mounted && _hintItemName == itemName) {
+        setState(() => _loadingBestPrice = false);
+      }
+    }
   }
 
   Future<void> _submit() async {
@@ -132,6 +199,15 @@ class _AddItemSheetState extends State<AddItemSheet> {
               hintText: 'e.g. Milk',
               onSelected: (item) {
                 setState(() => _selectedCanonicalItem = item);
+                if (item != null) {
+                  _loadBestPrice(item);
+                } else {
+                  setState(() {
+                    _hintItemName = null;
+                    _bestPriceHint = null;
+                    _loadingBestPrice = false;
+                  });
+                }
               },
             ),
             if (_selectedCanonicalItem != null) ...[
@@ -140,6 +216,14 @@ class _AddItemSheetState extends State<AddItemSheet> {
                 'Selected catalog item: ${_selectedCanonicalItem!.name}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+            ],
+            if (_loadingBestPrice) ...[
+              const SizedBox(height: 8),
+              const LinearProgressIndicator(),
+            ],
+            if (!_loadingBestPrice && _bestPriceHint != null) ...[
+              const SizedBox(height: 8),
+              _buildBestPriceHint(),
             ],
             const SizedBox(height: 12),
             TextFormField(

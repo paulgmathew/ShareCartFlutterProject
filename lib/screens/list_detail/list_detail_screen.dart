@@ -8,6 +8,7 @@ import '../../repositories/shopping_list_repository.dart';
 import '../../services/api_client.dart';
 import '../../services/invite_api_service.dart';
 import '../../services/realtime_sync_service.dart';
+import '../../services/price_api_service.dart';
 import 'widgets/add_item_sheet.dart';
 import 'widgets/invite_member_sheet.dart';
 import 'widgets/item_tile.dart';
@@ -25,6 +26,7 @@ class ListDetailScreen extends StatelessWidget {
           (ctx) => ListDetailProvider(
             ctx.read<ShoppingListRepository>(),
             ctx.read<RealtimeSyncService>(),
+            ctx.read<PriceApiService>(),
           )..loadList(listId),
       child: _ListDetailBody(listId: listId),
     );
@@ -177,6 +179,7 @@ class _ListDetailBody extends StatelessWidget {
                 final item = list.items[i];
                 return ItemTile(
                   item: item,
+                  bestPriceHint: provider.bestPriceHintForItem(item),
                   onToggle: () => provider.toggleItemCompleted(item),
                   onDelete: () => provider.deleteItem(item.id),
                   onEdit: () => _showEditItemSheet(context, item),
