@@ -31,6 +31,8 @@ class ShoppingListRepository {
     return _listService.getListById(listId);
   }
 
+  Future<void> deleteList(String listId) => _listService.deleteList(listId);
+
   Future<void> inviteUser(String listId, String userId, {String? role}) async {
     await _listService.inviteUser(listId, userId, role: role);
   }

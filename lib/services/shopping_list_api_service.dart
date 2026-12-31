@@ -27,6 +27,8 @@ class ShoppingListApiService {
     return ShoppingListModel.fromJson(json);
   }
 
+  Future<void> deleteList(String listId) => _apiClient.delete('/lists/$listId');
+
   Future<void> inviteUser(String listId, String userId, {String? role}) async {
     final body = <String, dynamic>{'userId': userId};
     if (role != null) body['role'] = role;
